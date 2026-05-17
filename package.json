@@ -1,0 +1,32 @@
+{
+  "name": "eurovision-night-scorecard",
+  "version": "1.0.0",
+  "description": "A Eurovision watch-party scorecard with dual rankings, Ukrainian pingo, and live results tracking.",
+  "private": true,
+  "type": "module",
+  "homepage": "https://makotouwu.github.io/eurovision-night-scorecard/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MakotoUwu/eurovision-night-scorecard.git"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "keywords": [
+    "eurovision",
+    "scorecard",
+    "watch-party",
+    "react",
+    "vite"
+  ],
+  "dependencies": {
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.12"
+  }
+}
