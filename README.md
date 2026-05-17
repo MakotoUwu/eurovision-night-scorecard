@@ -2,14 +2,14 @@
 
 A watch-party scorecard for the Eurovision 2026 Grand Final.
 
-It is built for one living-room use case: keep the stream, personal scores, Ilona's scores, pingo, and the live results conversation in one place without bouncing between notes, spreadsheets, and official pages.
+It is built for one living-room use case: keep the stream, two personal scorecards, pingo, and the live results conversation in one place without bouncing between notes, spreadsheets, and official pages.
 
 ![Eurovision Night Scorecard compare view](docs/screenshot.png)
 
 ## What It Does
 
 - Scores every country across song, vocals, staging, originality, and vibe
-- Keeps separate rankings for Oleksandr and Ilona
+- Keeps separate rankings for two players
 - Switches personal rankings between Top 10 and Top 25
 - Compares both personal rankings against the official result order
 - Tracks jury and public vote totals during the live result sequence
@@ -22,7 +22,7 @@ It is built for one living-room use case: keep the stream, personal scores, Ilon
 - `Scorecard` - running order, artist context, scoring controls, personal rankings
 - `Stream` - embedded broadcast player with a fullscreen/theater fallback
 - `Results` - manual live jury and public vote tracker
-- `Compare` - Oleksandr vs Ilona plus official-results comparison
+- `Compare` - Player 1 vs Player 2 plus official-results comparison
 - `Pingo` - Ukrainian watch-party bingo board
 
 ## Data And Assets

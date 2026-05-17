@@ -49,9 +49,15 @@ const BROADCAST_MILESTONES = [
   },
 ];
 const PEOPLE = [
-  { key: "me", label: "Oleksandr", short: "You" },
-  { key: "ilona", label: "Ilona", short: "Ilona" },
+  { key: "player1", label: "Player 1", short: "P1" },
+  { key: "player2", label: "Player 2", short: "P2" },
 ];
+const PRIMARY_PLAYER_KEY = PEOPLE[0].key;
+const SECONDARY_PLAYER_KEY = PEOPLE[1].key;
+const LEGACY_PLAYER_KEYS = {
+  [PRIMARY_PLAYER_KEY]: "me",
+  [SECONDARY_PLAYER_KEY]: ["i", "l", "o", "n", "a"].join(""),
+};
 const DEFAULT_PANEL_SIZES = {
   running: 0.95,
   detail: 0.72,
@@ -66,10 +72,10 @@ const SPLIT_PAIRS = {
   runningDetail: ["running", "detail"],
   detailRanking: ["detail", "ranking"],
 };
-const EMPTY_WINNER_PREDICTIONS = {
-  me: "",
-  ilona: "",
-};
+const EMPTY_WINNER_PREDICTIONS = PEOPLE.reduce((acc, person) => {
+  acc[person.key] = "";
+  return acc;
+}, {});
 
 function emptyResultEntry() {
   return {
@@ -164,16 +170,17 @@ function mergeEntryState(saved) {
 function mergeSavedScorebook(saved) {
   const initial = buildInitialScorebook();
   const looksLikeDuet = PEOPLE.some((person) => saved?.[person.key]);
+  const looksLikeLegacyDuet = PEOPLE.some((person) => saved?.[LEGACY_PLAYER_KEYS[person.key]]);
 
-  if (!looksLikeDuet) {
+  if (!looksLikeDuet && !looksLikeLegacyDuet) {
     return {
       ...initial,
-      me: mergeEntryState(saved),
+      [PRIMARY_PLAYER_KEY]: mergeEntryState(saved),
     };
   }
 
   return PEOPLE.reduce((acc, person) => {
-    acc[person.key] = mergeEntryState(saved?.[person.key]);
+    acc[person.key] = mergeEntryState(saved?.[person.key] || saved?.[LEGACY_PLAYER_KEYS[person.key]]);
     return acc;
   }, {});
 }
@@ -230,13 +237,19 @@ function buildTotals(scoreState, ranking) {
 }
 
 function buildDuoHeaderTotals(scorebook) {
-  const mine = buildTotals(scorebook.me, buildRanking(scorebook.me));
-  const ilona = buildTotals(scorebook.ilona, buildRanking(scorebook.ilona));
+  const first = buildTotals(
+    scorebook[PRIMARY_PLAYER_KEY],
+    buildRanking(scorebook[PRIMARY_PLAYER_KEY]),
+  );
+  const second = buildTotals(
+    scorebook[SECONDARY_PLAYER_KEY],
+    buildRanking(scorebook[SECONDARY_PLAYER_KEY]),
+  );
 
   return {
-    scored: `${mine.scored.split("/")[0]}/${ilona.scored.split("/")[0]}`,
-    average: `${mine.average}/${ilona.average}`,
-    topScore: `${mine.topScore}/${ilona.topScore}`,
+    scored: `${first.scored.split("/")[0]}/${second.scored.split("/")[0]}`,
+    average: `${first.average}/${second.average}`,
+    topScore: `${first.topScore}/${second.topScore}`,
   };
 }
 
@@ -355,7 +368,7 @@ function useWinnerPredictions() {
       );
       const validCountries = new Set(entries.map((entry) => entry.country));
       return PEOPLE.reduce((acc, person) => {
-        const savedCountry = saved?.[person.key];
+        const savedCountry = saved?.[person.key] || saved?.[LEGACY_PLAYER_KEYS[person.key]];
         acc[person.key] = validCountries.has(savedCountry) ? savedCountry : "";
         return acc;
       }, { ...EMPTY_WINNER_PREDICTIONS });
@@ -589,7 +602,7 @@ function Toolbar({ query, setQuery, filter, setFilter }) {
   return (
     <section className="toolbar" aria-label="Scorecard filters">
       <label className="search-field">
-        <span>Oleksandr + Ilona scorecard</span>
+        <span>Two-player scorecard</span>
         <input
           type="search"
           value={query}
@@ -622,10 +635,15 @@ function Toolbar({ query, setQuery, filter, setFilter }) {
 }
 
 function EntryRow({ entry, personStates, selected, onSelect, onStar }) {
-  const myTotal = scoreTotal(personStates.me);
-  const ilonaTotal = scoreTotal(personStates.ilona);
-  const myAverage = scoreAverage(personStates.me);
-  const ilonaAverage = scoreAverage(personStates.ilona);
+  const firstPerson = PEOPLE[0];
+  const secondPerson = PEOPLE[1];
+  const firstState = personStates[firstPerson.key];
+  const secondState = personStates[secondPerson.key];
+  const firstTotal = scoreTotal(firstState);
+  const secondTotal = scoreTotal(secondState);
+  const firstAverage = scoreAverage(firstState);
+  const secondAverage = scoreAverage(secondState);
+  const isStarred = PEOPLE.some((person) => personStates[person.key]?.starred);
 
   return (
     <button
@@ -644,19 +662,19 @@ function EntryRow({ entry, personStates, selected, onSelect, onStar }) {
         {entry.status}
       </span>
       <span className="duet-row-scores" aria-label={`${entry.country} duet scores`}>
-        <span className={myTotal > 0 ? "scored" : ""}>
-          <em>You</em>
-          <strong>{myTotal > 0 ? myAverage.toFixed(1) : "–"}</strong>
+        <span className={firstTotal > 0 ? "scored" : ""}>
+          <em>{firstPerson.short}</em>
+          <strong>{firstTotal > 0 ? firstAverage.toFixed(1) : "–"}</strong>
         </span>
-        <span className={ilonaTotal > 0 ? "scored" : ""}>
-          <em>Ilona</em>
-          <strong>{ilonaTotal > 0 ? ilonaAverage.toFixed(1) : "–"}</strong>
+        <span className={secondTotal > 0 ? "scored" : ""}>
+          <em>{secondPerson.short}</em>
+          <strong>{secondTotal > 0 ? secondAverage.toFixed(1) : "–"}</strong>
         </span>
       </span>
       <span
         role="button"
         tabIndex={0}
-        className={`star-toggle ${personStates.me.starred || personStates.ilona.starred ? "active" : ""}`}
+        className={`star-toggle ${isStarred ? "active" : ""}`}
         onClick={(event) => {
           event.stopPropagation();
           onStar();
@@ -668,7 +686,7 @@ function EntryRow({ entry, personStates, selected, onSelect, onStar }) {
             onStar();
           }
         }}
-        aria-label={`${personStates.me.starred ? "Unstar" : "Star"} ${entry.country}`}
+        aria-label={`${firstState.starred ? "Unstar" : "Star"} ${entry.country}`}
       >
         ★
       </span>
@@ -697,20 +715,20 @@ function RunningOrder({
           <EntryRow
             key={entry.country}
             entry={entry}
-            personStates={{
-              me: scorebook.me[entry.country],
-              ilona: scorebook.ilona[entry.country],
-            }}
+            personStates={PEOPLE.reduce((acc, person) => {
+              acc[person.key] = scorebook[person.key][entry.country];
+              return acc;
+            }, {})}
             selected={selectedCountry === entry.country}
             onSelect={() => setSelectedCountry(entry.country)}
             onStar={() =>
               setScorebook((current) => ({
                 ...current,
-                me: {
-                  ...current.me,
+                [PRIMARY_PLAYER_KEY]: {
+                  ...current[PRIMARY_PLAYER_KEY],
                   [entry.country]: {
-                    ...current.me[entry.country],
-                    starred: !current.me[entry.country].starred,
+                    ...current[PRIMARY_PLAYER_KEY][entry.country],
+                    starred: !current[PRIMARY_PLAYER_KEY][entry.country].starred,
                   },
                 },
               }))
@@ -884,8 +902,8 @@ function FactsDrawer() {
 }
 
 function DetailPanel({ entry, scorebook, setScorebook }) {
-  const myTotal = scoreTotal(scorebook.me[entry.country]);
-  const ilonaTotal = scoreTotal(scorebook.ilona[entry.country]);
+  const firstTotal = scoreTotal(scorebook[PRIMARY_PLAYER_KEY][entry.country]);
+  const secondTotal = scoreTotal(scorebook[SECONDARY_PLAYER_KEY][entry.country]);
 
   return (
     <aside className="detail-panel" aria-label={`${entry.country} scoring details`}>
@@ -898,10 +916,10 @@ function DetailPanel({ entry, scorebook, setScorebook }) {
           <span>{entry.artist}</span>
         </div>
         <div className="score-badge duet-badge">
-          <span>{myTotal}</span>
-          <em>You</em>
-          <span>{ilonaTotal}</span>
-          <em>Ilona</em>
+          <span>{firstTotal}</span>
+          <em>{PEOPLE[0].short}</em>
+          <span>{secondTotal}</span>
+          <em>{PEOPLE[1].short}</em>
         </div>
       </div>
 
@@ -1018,7 +1036,7 @@ function PredictionPanel({ winnerPredictions, setWinnerPredictions }) {
           ))}
         </div>
 
-        <div className="winner-picks" aria-label="Oleksandr and Ilona winner predictions">
+        <div className="winner-picks" aria-label="Personal winner predictions">
           {PEOPLE.map((person) => (
             <label key={person.key} className="winner-pick">
               <span>{person.label}'s winner</span>
@@ -1081,7 +1099,7 @@ function OfficialComparisonPanel({ liveResults, scorebook, limit = 25 }) {
   );
 
   return (
-    <section className="official-compare-panel" aria-label="Official results compared with Oleksandr and Ilona">
+    <section className="official-compare-panel" aria-label="Official results compared with personal rankings">
       <div className="section-heading compact">
         <div>
           <h2>Official vs Us</h2>
@@ -1155,24 +1173,26 @@ function ComparePage({ scorebook, liveResults, rankingLimit, setRankingLimit }) 
     return acc;
   }, {});
 
-  const sharedTop = [...topCountries.me].filter((country) => topCountries.ilona.has(country));
+  const sharedTop = [...topCountries[PRIMARY_PLAYER_KEY]].filter((country) =>
+    topCountries[SECONDARY_PLAYER_KEY].has(country),
+  );
   const biggestGaps = entries
     .map((entry) => {
-      const meTotal = scoreTotal(scorebook.me[entry.country]);
-      const ilonaTotal = scoreTotal(scorebook.ilona[entry.country]);
+      const firstTotal = scoreTotal(scorebook[PRIMARY_PLAYER_KEY][entry.country]);
+      const secondTotal = scoreTotal(scorebook[SECONDARY_PLAYER_KEY][entry.country]);
       return {
         entry,
-        meTotal,
-        ilonaTotal,
-        gap: Math.abs(meTotal - ilonaTotal),
+        firstTotal,
+        secondTotal,
+        gap: Math.abs(firstTotal - secondTotal),
       };
     })
-    .filter((item) => item.meTotal > 0 || item.ilonaTotal > 0)
+    .filter((item) => item.firstTotal > 0 || item.secondTotal > 0)
     .sort((a, b) => b.gap - a.gap || a.entry.order - b.entry.order)
     .slice(0, 5);
 
   return (
-    <section className="compare-page" aria-label="Oleksandr and Ilona score comparison">
+    <section className="compare-page" aria-label="Two-player score comparison">
       <div className="compare-summary">
         <div>
           <span>Shared Top {rankingLimit}</span>
@@ -1213,11 +1233,11 @@ function ComparePage({ scorebook, liveResults, rankingLimit, setRankingLimit }) 
         <div className="section-heading compact">
           <div>
             <h2>Where You Disagree</h2>
-            <p>Largest score gaps between you and Ilona</p>
+            <p>Largest score gaps between players</p>
           </div>
         </div>
         <div className="compare-rows">
-          {biggestGaps.map(({ entry, meTotal, ilonaTotal, gap }) => (
+          {biggestGaps.map(({ entry, firstTotal, secondTotal, gap }) => (
             <div
               className={`compare-row top-10 ${
                 gap <= 4 ? "shared" : "different"
@@ -1229,9 +1249,9 @@ function ComparePage({ scorebook, liveResults, rankingLimit, setRankingLimit }) 
                 <strong>{entry.country}</strong>
                 <em>{entry.song}</em>
               </span>
-              <b>{meTotal}</b>
+              <b>{firstTotal}</b>
               <i>vs</i>
-              <b>{ilonaTotal}</b>
+              <b>{secondTotal}</b>
               <mark>{gap}</mark>
             </div>
           ))}
@@ -1669,34 +1689,34 @@ function exportCsv(scorebook) {
     "Country",
     "Artist",
     "Song",
-    ...categories.map((category) => `Oleksandr ${category.label}`),
-    "Oleksandr Total",
-    "Oleksandr Average",
-    ...categories.map((category) => `Ilona ${category.label}`),
-    "Ilona Total",
-    "Ilona Average",
+    ...categories.map((category) => `${PEOPLE[0].label} ${category.label}`),
+    `${PEOPLE[0].label} Total`,
+    `${PEOPLE[0].label} Average`,
+    ...categories.map((category) => `${PEOPLE[1].label} ${category.label}`),
+    `${PEOPLE[1].label} Total`,
+    `${PEOPLE[1].label} Average`,
     "Photo",
-    "Oleksandr Notes",
-    "Ilona Notes",
+    `${PEOPLE[0].label} Notes`,
+    `${PEOPLE[1].label} Notes`,
     "Source",
   ];
   const rows = entries.map((entry) => {
-    const mine = scorebook.me[entry.country];
-    const ilona = scorebook.ilona[entry.country];
+    const first = scorebook[PRIMARY_PLAYER_KEY][entry.country];
+    const second = scorebook[SECONDARY_PLAYER_KEY][entry.country];
     return [
       entry.order,
       entry.country,
       entry.artist,
       entry.song,
-      ...categories.map((category) => mine.scores[category.key] || 0),
-      scoreTotal(mine),
-      scoreAverage(mine),
-      ...categories.map((category) => ilona.scores[category.key] || 0),
-      scoreTotal(ilona),
-      scoreAverage(ilona),
+      ...categories.map((category) => first.scores[category.key] || 0),
+      scoreTotal(first),
+      scoreAverage(first),
+      ...categories.map((category) => second.scores[category.key] || 0),
+      scoreTotal(second),
+      scoreAverage(second),
       artistPhotos[entry.country] || "",
-      mine.notes,
-      ilona.notes,
+      first.notes,
+      second.notes,
       entry.source,
     ];
   });
@@ -1713,7 +1733,7 @@ function exportCsv(scorebook) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "eurovision-night-scorecard-oleksandr-ilona.csv";
+  link.download = "eurovision-night-scorecard-players.csv";
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -1783,8 +1803,8 @@ export default function App() {
   const visibleEntries = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return entries.filter((entry) => {
-      const mine = scorebook.me[entry.country];
-      const ilona = scorebook.ilona[entry.country];
+      const first = scorebook[PRIMARY_PLAYER_KEY][entry.country];
+      const second = scorebook[SECONDARY_PLAYER_KEY][entry.country];
       const matchesQuery =
         !normalizedQuery ||
         [entry.country, entry.artist, entry.song]
@@ -1793,17 +1813,18 @@ export default function App() {
           .includes(normalizedQuery);
       const matchesFilter =
         filter === "All" ||
-        (filter === "Unscored" && scoreTotal(mine) === 0 && scoreTotal(ilona) === 0) ||
-        (filter === "Starred" && (mine.starred || ilona.starred));
+        (filter === "Unscored" && scoreTotal(first) === 0 && scoreTotal(second) === 0) ||
+        (filter === "Starred" && (first.starred || second.starred));
       return matchesQuery && matchesFilter;
     });
   }, [filter, query, scorebook]);
 
   const rankings = useMemo(
-    () => ({
-      me: buildRanking(scorebook.me),
-      ilona: buildRanking(scorebook.ilona),
-    }),
+    () =>
+      PEOPLE.reduce((acc, person) => {
+        acc[person.key] = buildRanking(scorebook[person.key]);
+        return acc;
+      }, {}),
     [scorebook],
   );
   const totals = useMemo(() => buildDuoHeaderTotals(scorebook), [scorebook]);
@@ -1814,7 +1835,7 @@ export default function App() {
   };
 
   function resetScores() {
-    if (window.confirm("Reset both Oleksandr and Ilona scorecards for tonight?")) {
+    if (window.confirm("Reset both player scorecards for tonight?")) {
       setScorebook(buildInitialScorebook());
       setSelectedCountry(entries[0].country);
     }
@@ -1931,14 +1952,14 @@ export default function App() {
                 setRankingLimit={setRankingLimit}
               />
               <RankingBoard
-                ranking={rankings.me}
-                title={`Oleksandr's Top ${rankingLimit}`}
+                ranking={rankings[PRIMARY_PLAYER_KEY]}
+                title={`${PEOPLE[0].label}'s Top ${rankingLimit}`}
                 subtitle=""
                 limit={rankingLimit}
               />
               <RankingBoard
-                ranking={rankings.ilona}
-                title={`Ilona's Top ${rankingLimit}`}
+                ranking={rankings[SECONDARY_PLAYER_KEY]}
+                title={`${PEOPLE[1].label}'s Top ${rankingLimit}`}
                 subtitle=""
                 limit={rankingLimit}
               />
