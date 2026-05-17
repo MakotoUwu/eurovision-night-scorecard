@@ -4,7 +4,6 @@
   "description": "A Eurovision watch-party scorecard with dual rankings, Ukrainian pingo, and live results tracking.",
   "private": true,
   "type": "module",
-  "homepage": "https://makotouwu.github.io/eurovision-night-scorecard/",
   "repository": {
     "type": "git",
     "url": "https://github.com/MakotoUwu/eurovision-night-scorecard.git"
